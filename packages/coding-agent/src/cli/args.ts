@@ -104,13 +104,28 @@ const RESUME_FLAGS = new Set([
 	"--no-context-files",
 	"-nc",
 	"--system-prompt",
+	"--system-prompt-file",
 	"--append-system-prompt",
+	"--append-system-prompt-file",
 	"--approve",
 	"-a",
 	"--no-approve",
 	"-na",
 	"--models",
 ]);
+
+/** Returns why `path` cannot be read as a prompt file, or undefined when it is a readable regular file. */
+function describeUnreadableFile(path: string): string | undefined {
+	try {
+		if (!statSync(path).isFile()) {
+			return "not a regular file";
+		}
+		accessSync(path, constants.R_OK);
+		return undefined;
+	} catch (err) {
+		return (err as Error).message;
+	}
+}
 
 export function parseArgs(args: string[]): Args {
 	const result: Args = {
@@ -167,21 +182,30 @@ export function parseArgs(args: string[]): Args {
 			result.systemPrompt = args[++i];
 		} else if (arg === "--system-prompt-file" && i + 1 < args.length) {
 			const path = args[++i];
-			try {
-				if (!statSync(path).isFile()) {
-					throw new Error("not a regular file");
-				}
-				accessSync(path, constants.R_OK);
-				result.systemPrompt = path;
-			} catch (err) {
+			const problem = describeUnreadableFile(path);
+			if (problem) {
 				result.diagnostics.push({
 					type: "error",
-					message: `--system-prompt-file: cannot read ${path}: ${(err as Error).message}`,
+					message: `--system-prompt-file: cannot read ${path}: ${problem}`,
 				});
+			} else {
+				result.systemPrompt = path;
 			}
 		} else if (arg === "--append-system-prompt" && i + 1 < args.length) {
 			result.appendSystemPrompt = result.appendSystemPrompt ?? [];
 			result.appendSystemPrompt.push(args[++i]);
+		} else if (arg === "--append-system-prompt-file" && i + 1 < args.length) {
+			const path = args[++i];
+			const problem = describeUnreadableFile(path);
+			if (problem) {
+				result.diagnostics.push({
+					type: "error",
+					message: `--append-system-prompt-file: cannot read ${path}: ${problem}`,
+				});
+			} else {
+				result.appendSystemPrompt = result.appendSystemPrompt ?? [];
+				result.appendSystemPrompt.push(path);
+			}
 		} else if (arg === "--name" || arg === "-n") {
 			if (i + 1 < args.length) {
 				result.name = args[++i];
@@ -369,6 +393,8 @@ ${chalk.bold("Options:")}
   --system-prompt <text>         System prompt (default: coding assistant prompt)
   --system-prompt-file <path>    Read the system prompt from a file
   --append-system-prompt <text>  Append text or file contents to the system prompt (can be used multiple times)
+  --append-system-prompt-file <path>
+                                 Append the contents of a file to the system prompt (can be used multiple times)
   --mode <mode>                  Output mode: text (default), json, or rpc
   --print, -p                    Non-interactive mode: process prompt and exit
   --continue, -c                 Continue the most recent session for the current directory

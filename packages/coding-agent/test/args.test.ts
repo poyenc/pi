@@ -250,6 +250,49 @@ describe("parseArgs", () => {
 		);
 	});
 
+	describe("--append-system-prompt-file flag", () => {
+		let dir: string;
+
+		beforeEach(() => {
+			dir = mkdtempSync(join(tmpdir(), "pi-append-system-prompt-file-"));
+		});
+
+		afterEach(() => {
+			rmSync(dir, { recursive: true, force: true });
+		});
+
+		test("stores the paths of readable files in order, alongside --append-system-prompt", () => {
+			const first = join(dir, "first.md");
+			const second = join(dir, "second.md");
+			writeFileSync(first, "one");
+			writeFileSync(second, "two");
+			const result = parseArgs([
+				"--append-system-prompt-file",
+				first,
+				"--append-system-prompt",
+				"text",
+				"--append-system-prompt-file",
+				second,
+			]);
+			expect(result.appendSystemPrompt).toEqual([first, "text", second]);
+			expect(result.diagnostics).toEqual([]);
+		});
+
+		test("errors when the file does not exist or is a directory", () => {
+			const missing = parseArgs(["--append-system-prompt-file", join(dir, "missing.md")]);
+			expect(missing.appendSystemPrompt).toBeUndefined();
+			expect(missing.diagnostics).toContainEqual(
+				expect.objectContaining({ type: "error", message: expect.stringContaining("--append-system-prompt-file") }),
+			);
+
+			const directory = parseArgs(["--append-system-prompt-file", dir]);
+			expect(directory.appendSystemPrompt).toBeUndefined();
+			expect(directory.diagnostics).toContainEqual(
+				expect.objectContaining({ type: "error", message: expect.stringContaining("not a regular file") }),
+			);
+		});
+	});
+
 	describe("--name flag", () => {
 		test("parses --name flag with value", () => {
 			const result = parseArgs(["--name", "my-session"]);
@@ -679,5 +722,19 @@ describe("parseArgs resumeFlags", () => {
 		]);
 
 		expect(result.resumeFlags).toEqual(["--tools", "read"]);
+	});
+
+	test("keeps the prompt file flags so a resumed session has the same system prompt", () => {
+		const dir = mkdtempSync(join(tmpdir(), "pi-resume-prompt-files-"));
+		try {
+			const prompt = join(dir, "prompt.md");
+			const extra = join(dir, "extra.md");
+			writeFileSync(prompt, "p");
+			writeFileSync(extra, "e");
+			const result = parseArgs(["--system-prompt-file", prompt, "--append-system-prompt-file", extra]);
+			expect(result.resumeFlags).toEqual(["--system-prompt-file", prompt, "--append-system-prompt-file", extra]);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

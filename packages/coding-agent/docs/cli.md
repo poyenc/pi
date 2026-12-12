@@ -232,8 +232,12 @@ See [Configuration](configuration.md) for saved configuration, [Security](securi
 
 - `--system-prompt <text|path>`<br>
   Replaces the default system prompt with text or the contents of an existing file.
+- `--system-prompt-file <path>`<br>
+  Replaces the default system prompt with the contents of a file. Errors if the file cannot be read.
 - `--append-system-prompt <text|path>`<br>
   Appends text or an existing file to the system prompt and is repeatable.
+- `--append-system-prompt-file <path>`<br>
+  Appends the contents of a file to the system prompt and is repeatable. Errors if the file cannot be read.
 - `--tui-mode <mode>`<br>
   Uses `fullscreen` (default) or `regular` terminal mode.
 - `--verbose`<br>
